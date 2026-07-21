@@ -345,26 +345,26 @@
     return d + ' ' + bulan[parseInt(m,10)-1] + ' ' + y;
   }
 
-  // ---------- Storage ----------
-  async function loadData(){
+  // ---------- Storage (localStorage - tersimpan di browser laptop ini) ----------
+  function loadData(){
     try{
-      const s = await window.storage.get(STORAGE_STUDENTS, false);
-      students = s ? JSON.parse(s.value) : [];
+      const s = localStorage.getItem(STORAGE_STUDENTS);
+      students = s ? JSON.parse(s) : [];
     }catch(e){ students = []; }
     try{
-      const l = await window.storage.get(STORAGE_LOG, false);
-      log = l ? JSON.parse(l.value) : [];
+      const l = localStorage.getItem(STORAGE_LOG);
+      log = l ? JSON.parse(l) : [];
     }catch(e){ log = []; }
     renderStudents();
     renderToday();
     renderRiwayat();
   }
-  async function saveStudents(){
-    try{ await window.storage.set(STORAGE_STUDENTS, JSON.stringify(students), false); }
+  function saveStudents(){
+    try{ localStorage.setItem(STORAGE_STUDENTS, JSON.stringify(students)); }
     catch(e){ showToast('Gagal menyimpan data siswa'); }
   }
-  async function saveLog(){
-    try{ await window.storage.set(STORAGE_LOG, JSON.stringify(log), false); }
+  function saveLog(){
+    try{ localStorage.setItem(STORAGE_LOG, JSON.stringify(log)); }
     catch(e){ showToast('Gagal menyimpan riwayat'); }
   }
 
