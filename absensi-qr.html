@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Absensi QR</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg: #F3F6F6;
+    --panel: #FFFFFF;
+    --ink: #1C2B2E;
+    --ink-soft: #5B6E70;
+    --navy: #123C44;
+    --navy-deep: #0B282E;
+    --gold: #D9A441;
+    --gold-soft: #F3E1BB;
+    --line: #DCE4E3;
+    --good: #2E7D5B;
+    --bad: #B4483A;
+    --radius: 14px;
+    --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --display: 'Poppins', 'Segoe UI', sans-serif;
+    --body: 'Inter', 'Segoe UI', sans-serif;
+  }
+  @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  * { box-sizing: border-box; }
+  html, body { margin:0; padding:0; }
+  body{
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--body);
+    min-height: 100vh;
+    background-image:
+      radial-gradient(circle at 1px 1px, rgba(18,60,68,0.06) 1px, transparent 0);
+    background-size: 22px 22px;
+  }
+
+  .wrap{ max-width: 980px; margin: 0 auto; padding: 28px 20px 60px; }
+
+  header{
+    display:flex; align-items:center; justify-content:space-between;
+    margin-bottom: 22px; flex-wrap: wrap; gap: 12px;
+  }
+  .brand{ display:flex; align-items:center; gap:12px; }
+  .brand-mark{
+    width:44px; height:44px; border-radius: 10px;
+    background: var(--navy);
+    display:flex; align-items:center; justify-content:center;
+    position: relative;
+    flex-shrink:0;
+  }
+  .brand-mark::before, .brand-mark::after{
+    content:''; position:absolute; width:12px; height:12px;
+    border: 2.5px solid var(--gold); 
+  }
+  .brand-mark::before{ top:6px; left:6px; border-right:none; border-bottom:none; }
+  .brand-mark::after{ bottom:6px; right:6px; border-left:none; border-top:none; }
+  .brand h1{ font-family: var(--display); font-size: 20px; margin:0; font-weight:800; letter-spacing:-0.01em; color: var(--navy-deep); }
+  .brand span{ display:block; font-size: 12px; color: var(--ink-soft); font-weight:500; margin-top:2px; }
+
+  nav.tabs{
+    display:flex; gap:6px; background: var(--panel); padding:5px;
+    border-radius: 999px; border:1px solid var(--line);
+  }
+  nav.tabs button{
+    border:none; background:transparent; padding:9px 16px; border-radius: 999px;
+    font-family: var(--body); font-weight:600; font-size:13.5px; color: var(--ink-soft);
+    cursor:pointer; transition: all .15s ease;
+  }
+  nav.tabs button.active{ background: var(--navy); color:#fff; }
+  nav.tabs button:not(.active):hover{ background: var(--bg); color: var(--ink); }
+
+  .panel{
+    background: var(--panel); border-radius: var(--radius); border:1px solid var(--line);
+    padding: 24px; margin-bottom: 20px;
+  }
+  .panel h2{ font-family: var(--display); font-size:16px; margin:0 0 4px; color:var(--navy-deep); font-weight:700; }
+  .panel .sub{ color: var(--ink-soft); font-size: 13px; margin: 0 0 18px; }
+
+  .view{ display:none; }
+  .view.active{ display:block; }
+
+  /* Scan view */
+  .scan-grid{ display:grid; grid-template-columns: 320px 1fr; gap:20px; }
+  @media (max-width: 720px){ .scan-grid{ grid-template-columns: 1fr; } }
+
+  .cam-box{
+    position:relative; aspect-ratio: 1/1; border-radius: 12px; overflow:hidden;
+    background: var(--navy-deep);
+  }
+  .cam-box video{ width:100%; height:100%; object-fit:cover; }
+  .cam-frame{
+    position:absolute; inset: 14%; pointer-events:none;
+  }
+  .cam-frame span{ position:absolute; width:26px; height:26px; border: 3px solid var(--gold); }
+  .cam-frame span:nth-child(1){ top:0; left:0; border-right:none; border-bottom:none; }
+  .cam-frame span:nth-child(2){ top:0; right:0; border-left:none; border-bottom:none; }
+  .cam-frame span:nth-child(3){ bottom:0; left:0; border-right:none; border-top:none; }
+  .cam-frame span:nth-child(4){ bottom:0; right:0; border-left:none; border-top:none; }
+  .cam-status{
+    position:absolute; bottom:0; left:0; right:0; padding: 10px 12px;
+    background: linear-gradient(transparent, rgba(11,40,46,0.85));
+    color:#fff; font-size:12.5px; font-family: var(--mono); text-align:center;
+  }
+  .cam-off{
+    display:flex; align-items:center; justify-content:center; height:100%;
+    color: rgba(255,255,255,0.6); font-size:13px; text-align:center; padding: 20px;
+  }
+  .btn{
+    border:none; border-radius: 10px; padding: 11px 18px; font-weight:600; font-size:13.5px;
+    cursor:pointer; font-family: var(--body); transition: transform .1s ease, opacity .15s ease;
+  }
+  .btn:active{ transform: scale(0.97); }
+  .btn-primary{ background: var(--navy); color:#fff; }
+  .btn-primary:hover{ opacity:0.9; }
+  .btn-gold{ background: var(--gold); color: var(--navy-deep); }
+  .btn-gold:hover{ opacity:0.9; }
+  .btn-ghost{ background: var(--bg); color: var(--ink); border:1px solid var(--line); }
+  .btn-ghost:hover{ background:#eef1f1; }
+  .btn-block{ width:100%; margin-top:12px; }
+  .btn:disabled{ opacity:0.5; cursor:not-allowed; }
+
+  .last-scan{
+    border-radius: 12px; border: 1px dashed var(--line); padding: 16px; min-height: 90px;
+    display:flex; align-items:center; gap:14px;
+  }
+  .last-scan .icon{
+    width:40px; height:40px; border-radius:50%; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center; font-size:18px;
+  }
+  .last-scan.ok .icon{ background: #E4F3EC; color: var(--good); }
+  .last-scan.dup .icon{ background: #FCEFEA; color: var(--bad); }
+  .last-scan.empty .icon{ background: var(--bg); color: var(--ink-soft); }
+  .last-scan .name{ font-weight:700; font-size:15px; color:var(--navy-deep); }
+  .last-scan .meta{ font-size:12.5px; color: var(--ink-soft); font-family: var(--mono); }
+
+  .today-list{ margin-top:18px; }
+  .today-list h3{ font-size:13px; text-transform:uppercase; letter-spacing:0.04em; color: var(--ink-soft); margin: 0 0 10px; font-weight:600; }
+  table{ width:100%; border-collapse: collapse; font-size: 13.5px; }
+  thead th{
+    text-align:left; font-family: var(--mono); font-size:11px; text-transform:uppercase;
+    color: var(--ink-soft); font-weight:500; padding: 8px 10px; border-bottom: 1px solid var(--line);
+    letter-spacing:0.03em;
+  }
+  tbody td{ padding: 10px 10px; border-bottom: 1px solid var(--line); }
+  tbody tr:last-child td{ border-bottom:none; }
+  td.time{ font-family: var(--mono); color: var(--ink-soft); }
+  .empty-row{ text-align:center; color: var(--ink-soft); padding: 24px; font-size: 13px; }
+
+  /* Form styles */
+  .field{ margin-bottom: 14px; }
+  .field label{ display:block; font-size:12.5px; font-weight:600; color: var(--ink-soft); margin-bottom:6px; }
+  .field input{
+    width:100%; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--line);
+    font-size:14px; font-family: var(--body); background: var(--bg);
+  }
+  .field input:focus{ outline: 2px solid var(--gold); outline-offset:1px; }
+  .form-row{ display:flex; gap:12px; flex-wrap:wrap; }
+  .form-row > *{ flex:1; min-width:200px; }
+
+  .qr-preview{
+    display:flex; flex-direction:column; align-items:center; gap:12px;
+    padding: 20px; border: 1px dashed var(--line); border-radius:12px; margin-top:16px;
+  }
+  #qrcode-canvas-holder{ padding:12px; background:#fff; border-radius:8px; }
+  .qr-name{ font-weight:700; font-family: var(--display); color:var(--navy-deep); }
+  .qr-school{ font-size:12.5px; color:var(--ink-soft); }
+
+  .student-list{ margin-top: 20px; }
+  .student-row{
+    display:flex; align-items:center; justify-content:space-between;
+    padding: 10px 12px; border-radius:9px; border:1px solid var(--line); margin-bottom:8px;
+  }
+  .student-row .info b{ font-size:14px; color: var(--navy-deep); }
+  .student-row .info div{ font-size:12px; color: var(--ink-soft); }
+  .student-row .actions{ display:flex; gap:8px; }
+  .icon-btn{
+    border:1px solid var(--line); background:#fff; border-radius:7px; padding:6px 10px;
+    font-size:12px; cursor:pointer; color: var(--ink-soft); font-family: var(--body); font-weight:600;
+  }
+  .icon-btn:hover{ background: var(--bg); }
+  .icon-btn.danger:hover{ color: var(--bad); border-color: var(--bad); }
+
+  .toolbar{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:16px; }
+  .toolbar input[type=date]{
+    padding: 9px 12px; border-radius:9px; border:1px solid var(--line); font-family: var(--mono);
+    font-size:13px; background:var(--bg);
+  }
+  .stat-pill{
+    background: var(--gold-soft); color: var(--navy-deep); font-family: var(--mono);
+    font-size:12px; padding: 6px 12px; border-radius:999px; font-weight:600;
+  }
+  .spacer{ flex:1; }
+
+  .toast{
+    position:fixed; bottom:24px; left:50%; transform:translateX(-50%);
+    background: var(--navy-deep); color:#fff; padding: 12px 20px; border-radius:10px;
+    font-size:13.5px; font-weight:500; opacity:0; pointer-events:none; transition: all .25s ease;
+    z-index:100; box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+  }
+  .toast.show{ opacity:1; transform:translateX(-50%) translateY(-6px); }
+
+  footer{ text-align:center; color: var(--ink-soft); font-size:12px; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <div class="brand-mark"></div>
+      <h1>Absensi QR<span>Scan &middot; catat &middot; ekspor ke Excel</span></h1>
+    </div>
+    <nav class="tabs">
+      <button class="active" data-view="scan">Scan</button>
+      <button data-view="siswa">Data Siswa</button>
+      <button data-view="riwayat">Riwayat</button>
+    </nav>
+  </header>
+
+  <!-- SCAN VIEW -->
+  <section class="view active" id="view-scan">
+    <div class="panel">
+      <h2>Pindai QR Kehadiran</h2>
+      <p class="sub">Arahkan kartu QR siswa ke kamera laptop. Kehadiran otomatis tercatat.</p>
+      <div class="scan-grid">
+        <div>
+          <div class="cam-box" id="cam-box">
+            <div class="cam-off" id="cam-off">Kamera belum aktif.<br>Klik "Mulai Kamera" untuk memulai pemindaian.</div>
+            <video id="video" playsinline style="display:none;"></video>
+            <div class="cam-frame" id="cam-frame" style="display:none;"><span></span><span></span><span></span><span></span></div>
+            <div class="cam-status" id="cam-status" style="display:none;">Mencari kode QR&hellip;</div>
+          </div>
+          <button class="btn btn-primary btn-block" id="btn-cam">Mulai Kamera</button>
+        </div>
+        <div>
+          <div class="last-scan empty" id="last-scan">
+            <div class="icon">&#128712;</div>
+            <div>
+              <div class="name">Belum ada pemindaian</div>
+              <div class="meta">Menunggu kode QR pertama hari ini</div>
+            </div>
+          </div>
+          <div class="today-list">
+            <h3>Hadir Hari Ini (<span id="today-count">0</span>)</h3>
+            <table>
+              <thead><tr><th>Nama</th><th>Sekolah</th><th>Waktu</th></tr></thead>
+              <tbody id="today-body"><tr><td class="empty-row" colspan="3">Belum ada kehadiran tercatat hari ini.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SISWA VIEW -->
+  <section class="view" id="view-siswa">
+    <div class="panel">
+      <h2>Buat Kartu QR Siswa</h2>
+      <p class="sub">Daftarkan siswa lalu unduh kode QR untuk dicetak di kartu tanda pengenal.</p>
+      <div class="form-row">
+        <div class="field"><label>Nama Siswa</label><input id="in-nama" placeholder="cth. Siti Aminah"></div>
+        <div class="field"><label>Sekolah</label><input id="in-sekolah" placeholder="cth. SMA Negeri 1 Bandung"></div>
+      </div>
+      <button class="btn btn-gold" id="btn-generate">Buat QR</button>
+
+      <div class="qr-preview" id="qr-preview" style="display:none;">
+        <div id="qrcode-canvas-holder"></div>
+        <div class="qr-name" id="qr-name-label"></div>
+        <div class="qr-school" id="qr-school-label"></div>
+        <button class="btn btn-ghost" id="btn-download-qr">Unduh QR (PNG)</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Siswa Terdaftar</h2>
+      <p class="sub">Klik "QR" untuk membuka ulang kode kartu seorang siswa.</p>
+      <div class="student-list" id="student-list">
+        <div class="empty-row">Belum ada siswa terdaftar.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RIWAYAT VIEW -->
+  <section class="view" id="view-riwayat">
+    <div class="panel">
+      <h2>Riwayat Kehadiran</h2>
+      <p class="sub">Semua catatan kehadiran yang tersimpan. Ekspor ke Excel kapan saja.</p>
+      <div class="toolbar">
+        <input type="date" id="filter-date">
+        <button class="btn btn-ghost" id="btn-clear-filter">Semua Tanggal</button>
+        <span class="spacer"></span>
+        <span class="stat-pill" id="riwayat-count">0 catatan</span>
+        <button class="btn btn-primary" id="btn-export">Ekspor ke Excel</button>
+      </div>
+      <table>
+        <thead><tr><th>Nama</th><th>Sekolah</th><th>Tanggal</th><th>Waktu</th><th></th></tr></thead>
+        <tbody id="riwayat-body"><tr><td class="empty-row" colspan="5">Belum ada data.</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>Data tersimpan otomatis di perangkat ini.</footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  const STORAGE_STUDENTS = 'absensi-siswa-list';
+  const STORAGE_LOG = 'absensi-log';
+
+  let students = [];
+  let log = [];
+  let stream = null;
+  let scanning = false;
+  let lastScanKey = null;
+  let lastScanTime = 0;
+
+  const $ = (id) => document.getElementById(id);
+
+  function showToast(msg){
+    const t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._timer);
+    t._timer = setTimeout(()=> t.classList.remove('show'), 2400);
+  }
+
+  function todayStr(){
+    const d = new Date();
+    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  }
+  function timeStr(){
+    const d = new Date();
+    return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+':'+String(d.getSeconds()).padStart(2,'0');
+  }
+  function fmtDateID(iso){
+    const [y,m,d] = iso.split('-');
+    const bulan = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+    return d + ' ' + bulan[parseInt(m,10)-1] + ' ' + y;
+  }
+
+  // ---------- Storage ----------
+  async function loadData(){
+    try{
+      const s = await window.storage.get(STORAGE_STUDENTS, false);
+      students = s ? JSON.parse(s.value) : [];
+    }catch(e){ students = []; }
+    try{
+      const l = await window.storage.get(STORAGE_LOG, false);
+      log = l ? JSON.parse(l.value) : [];
+    }catch(e){ log = []; }
+    renderStudents();
+    renderToday();
+    renderRiwayat();
+  }
+  async function saveStudents(){
+    try{ await window.storage.set(STORAGE_STUDENTS, JSON.stringify(students), false); }
+    catch(e){ showToast('Gagal menyimpan data siswa'); }
+  }
+  async function saveLog(){
+    try{ await window.storage.set(STORAGE_LOG, JSON.stringify(log), false); }
+    catch(e){ showToast('Gagal menyimpan riwayat'); }
+  }
+
+  // ---------- Tabs ----------
+  document.querySelectorAll('nav.tabs button').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.remove('active'));
+      document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+      btn.classList.add('active');
+      $('view-'+btn.dataset.view).classList.add('active');
+      if(btn.dataset.view !== 'scan') stopCamera();
+    });
+  });
+
+  // ---------- Camera & scanning ----------
+  const video = $('video');
+  const canvasEl = document.createElement('canvas');
+  const canvasCtx = canvasEl.getContext('2d', { willReadFrequently: true });
+
+  async function startCamera(){
+    try{
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    }catch(e){
+      try{ stream = await navigator.mediaDevices.getUserMedia({ video: true }); }
+      catch(e2){ showToast('Tidak bisa mengakses kamera. Periksa izin browser.'); return; }
+    }
+    video.srcObject = stream;
+    video.setAttribute('playsinline', true);
+    await video.play();
+    $('cam-off').style.display = 'none';
+    video.style.display = 'block';
+    $('cam-frame').style.display = 'block';
+    $('cam-status').style.display = 'block';
+    $('btn-cam').textContent = 'Hentikan Kamera';
+    scanning = true;
+    requestAnimationFrame(tick);
+  }
+
+  function stopCamera(){
+    scanning = false;
+    if(stream){ stream.getTracks().forEach(t=>t.stop()); stream = null; }
+    video.style.display = 'none';
+    $('cam-off').style.display = 'flex';
+    $('cam-frame').style.display = 'none';
+    $('cam-status').style.display = 'none';
+    $('btn-cam').textContent = 'Mulai Kamera';
+  }
+
+  $('btn-cam').addEventListener('click', ()=>{
+    if(scanning) stopCamera(); else startCamera();
+  });
+
+  function tick(){
+    if(!scanning) return;
+    if(video.readyState === video.HAVE_ENOUGH_DATA){
+      canvasEl.width = video.videoWidth;
+      canvasEl.height = video.videoHeight;
+      canvasCtx.drawImage(video, 0, 0, canvasEl.width, canvasEl.height);
+      const imageData = canvasCtx.getImageData(0, 0, canvasEl.width, canvasEl.height);
+      const code = jsQR(imageData.data, imageData.width, imageData.height, { inversionAttempts: 'dontInvert' });
+      if(code && code.data){
+        handleScan(code.data);
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  function parseQRPayload(raw){
+    // Try JSON first
+    try{
+      const obj = JSON.parse(raw);
+      if(obj.nama) return { nama: obj.nama, sekolah: obj.sekolah || '-' };
+    }catch(e){}
+    // Fallback: delimited text "Nama|Sekolah" / "Nama;Sekolah" / "Nama - Sekolah"
+    const parts = raw.split(/[\|;]|\s-\s/).map(s=>s.trim()).filter(Boolean);
+    if(parts.length >= 2) return { nama: parts[0], sekolah: parts.slice(1).join(' ') };
+    if(parts.length === 1) return { nama: parts[0], sekolah: '-' };
+    return null;
+  }
+
+  function handleScan(raw){
+    const now = Date.now();
+    if(raw === lastScanKey && (now - lastScanTime) < 4000) return; // debounce same code
+    lastScanKey = raw;
+    lastScanTime = now;
+
+    const payload = parseQRPayload(raw);
+    if(!payload){ showToast('Kode QR tidak dikenali'); return; }
+
+    const today = todayStr();
+    const dupe = log.find(r => r.nama.toLowerCase() === payload.nama.toLowerCase()
+                              && r.sekolah.toLowerCase() === payload.sekolah.toLowerCase()
+                              && r.tanggal === today);
+    if(dupe){
+      showLastScan(payload, dupe.waktu, 'dup', 'Sudah absen hari ini');
+      return;
+    }
+
+    const record = {
+      id: 'a' + now + Math.random().toString(36).slice(2,7),
+      nama: payload.nama,
+      sekolah: payload.sekolah,
+      tanggal: today,
+      waktu: timeStr(),
+      timestamp: now
+    };
+    log.unshift(record);
+    saveLog();
+    renderToday();
+    renderRiwayat();
+    showLastScan(payload, record.waktu, 'ok', 'Kehadiran tercatat');
+  }
+
+  function showLastScan(payload, waktu, status, label){
+    const el = $('last-scan');
+    el.className = 'last-scan ' + status;
+    const icon = status === 'ok' ? '&#10003;' : (status === 'dup' ? '&#33;' : '&#128712;');
+    el.innerHTML = `<div class="icon">${icon}</div><div><div class="name">${escapeHtml(payload.nama)}</div><div class="meta">${escapeHtml(payload.sekolah)} &middot; ${waktu} &middot; ${label}</div></div>`;
+    showToast(label + ': ' + payload.nama);
+  }
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  // ---------- Today list ----------
+  function renderToday(){
+    const today = todayStr();
+    const rows = log.filter(r => r.tanggal === today);
+    $('today-count').textContent = rows.length;
+    const body = $('today-body');
+    if(rows.length === 0){
+      body.innerHTML = '<tr><td class="empty-row" colspan="3">Belum ada kehadiran tercatat hari ini.</td></tr>';
+      return;
+    }
+    body.innerHTML = rows.map(r => `<tr><td>${escapeHtml(r.nama)}</td><td>${escapeHtml(r.sekolah)}</td><td class="time">${r.waktu}</td></tr>`).join('');
+  }
+
+  // ---------- Student management ----------
+  $('btn-generate').addEventListener('click', ()=>{
+    const nama = $('in-nama').value.trim();
+    const sekolah = $('in-sekolah').value.trim();
+    if(!nama || !sekolah){ showToast('Isi nama dan sekolah terlebih dahulu'); return; }
+    const student = { id: 's'+Date.now(), nama, sekolah };
+    students.unshift(student);
+    saveStudents();
+    renderStudents();
+    renderQR(student);
+    $('in-nama').value = ''; $('in-sekolah').value = '';
+  });
+
+  function renderQR(student){
+    $('qr-preview').style.display = 'flex';
+    const holder = $('qrcode-canvas-holder');
+    holder.innerHTML = '';
+    new QRCode(holder, {
+      text: JSON.stringify({ nama: student.nama, sekolah: student.sekolah }),
+      width: 200, height: 200,
+      colorDark: '#0B282E', colorLight: '#ffffff'
+    });
+    $('qr-name-label').textContent = student.nama;
+    $('qr-school-label').textContent = student.sekolah;
+    $('btn-download-qr').onclick = () => downloadQR(student);
+  }
+
+  function downloadQR(student){
+    const holder = $('qrcode-canvas-holder');
+    const canvas = holder.querySelector('canvas');
+    if(!canvas){ showToast('QR belum siap'); return; }
+    const link = document.createElement('a');
+    link.download = 'QR-' + student.nama.replace(/\s+/g,'_') + '.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  }
+
+  function renderStudents(){
+    const list = $('student-list');
+    if(students.length === 0){
+      list.innerHTML = '<div class="empty-row">Belum ada siswa terdaftar.</div>';
+      return;
+    }
+    list.innerHTML = students.map(s => `
+      <div class="student-row">
+        <div class="info"><b>${escapeHtml(s.nama)}</b><div>${escapeHtml(s.sekolah)}</div></div>
+        <div class="actions">
+          <button class="icon-btn" data-qr="${s.id}">Lihat QR</button>
+          <button class="icon-btn danger" data-del="${s.id}">Hapus</button>
+        </div>
+      </div>
+    `).join('');
+    list.querySelectorAll('[data-qr]').forEach(b=>{
+      b.addEventListener('click', ()=>{
+        const s = students.find(x=>x.id===b.dataset.qr);
+        if(s) renderQR(s);
+        window.scrollTo({top:0, behavior:'smooth'});
+      });
+    });
+    list.querySelectorAll('[data-del]').forEach(b=>{
+      b.addEventListener('click', ()=>{
+        students = students.filter(x=>x.id!==b.dataset.del);
+        saveStudents();
+        renderStudents();
+      });
+    });
+  }
+
+  // ---------- Riwayat / export ----------
+  let filterDate = null;
+  $('filter-date').addEventListener('change', (e)=>{
+    filterDate = e.target.value || null;
+    renderRiwayat();
+  });
+  $('btn-clear-filter').addEventListener('click', ()=>{
+    filterDate = null;
+    $('filter-date').value = '';
+    renderRiwayat();
+  });
+
+  function renderRiwayat(){
+    const rows = filterDate ? log.filter(r=>r.tanggal===filterDate) : log.slice();
+    $('riwayat-count').textContent = rows.length + ' catatan';
+    const body = $('riwayat-body');
+    if(rows.length === 0){
+      body.innerHTML = '<tr><td class="empty-row" colspan="5">Belum ada data.</td></tr>';
+      return;
+    }
+    body.innerHTML = rows.map(r => `
+      <tr>
+        <td>${escapeHtml(r.nama)}</td>
+        <td>${escapeHtml(r.sekolah)}</td>
+        <td>${fmtDateID(r.tanggal)}</td>
+        <td class="time">${r.waktu}</td>
+        <td><button class="icon-btn danger" data-del-log="${r.id}">Hapus</button></td>
+      </tr>
+    `).join('');
+    body.querySelectorAll('[data-del-log]').forEach(b=>{
+      b.addEventListener('click', ()=>{
+        log = log.filter(x=>x.id!==b.dataset.delLog);
+        saveLog();
+        renderToday();
+        renderRiwayat();
+      });
+    });
+  }
+
+  $('btn-export').addEventListener('click', ()=>{
+    const rows = filterDate ? log.filter(r=>r.tanggal===filterDate) : log.slice();
+    if(rows.length === 0){ showToast('Tidak ada data untuk diekspor'); return; }
+    const sorted = rows.slice().sort((a,b)=> a.timestamp - b.timestamp);
+    const data = sorted.map((r, i) => ({
+      'No': i+1,
+      'Nama': r.nama,
+      'Sekolah': r.sekolah,
+      'Tanggal': r.tanggal,
+      'Waktu': r.waktu
+    }));
+    const ws = XLSX.utils.json_to_sheet(data);
+    ws['!cols'] = [{wch:5},{wch:28},{wch:32},{wch:14},{wch:10}];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Absensi');
+    const fname = 'absensi-' + (filterDate || todayStr()) + '.xlsx';
+    XLSX.writeFile(wb, fname);
+    showToast('Berhasil diekspor: ' + fname);
+  });
+
+  loadData();
+})();
+</script>
+</body>
+</html>
